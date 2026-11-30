@@ -199,7 +199,7 @@ function makeGridXls(grid, cols) {
     var body = codes.map(function (c, i) { return [c, ex[i][0], ex[i][1]]; });
     var heads = ['상품코드', '판매수량', '재고'], sample;
     try { sample = makeGridXls([heads].concat(body), [{ width: 18, text: true }, { width: 11 }, { width: 11 }]); } catch (e) { fail('파일을 만들지 못했어요. 발주 페이지에서 다시 눌러 주세요.'); return; }
-    var saveSample = function () { download(({ wappen: '와펜', podo: '포도키링' }[parts.n] || '다이노탱') + '_판매재고_샘플.xls', sample); };
+    var saveSample = function () { download(({ wappen: '와펜', podo: '포도키링', pb: 'PB입점작가' }[parts.n] || '다이노탱') + '_판매재고_샘플.xls', sample); };
     $('title').textContent = '샘플 파일을 받았어요';
     $('msg').textContent = '내려받기 폴더의 파일을 열어 첫 줄 제목은 그대로 두고, 아래 줄에 상품코드, 판매수량, 재고를 입력해 저장해 주세요. 그 파일을 발주 페이지의 ‘판매·재고 입력’에 올리면 돼요. 들어 있는 숫자는 예시예요. 파일이 안 보이면 아래 버튼을 눌러 주세요.';
     $('again').hidden = false; $('again').onclick = saveSample;
@@ -219,7 +219,7 @@ function makeGridXls(grid, cols) {
   var stamp = /^[0-9_]{1,20}$/.test(parts.f || '') ? parts.f : '';
   // 파일 이름: 20261120다이노탱수주.xls, 20261120와펜수주.xls (와펜 발주에서 열면 주소에 n=wappen이 있어요)
   var now = new Date(), day = (/^\d{8}/.exec(stamp) || [])[0] || (now.getFullYear() + ('0' + (now.getMonth() + 1)).slice(-2) + ('0' + now.getDate()).slice(-2));
-  var name = day + ({ wappen: '와펜수주', podo: '포도키링수주' }[parts.n] || '다이노탱수주') + '.xls';
+  var name = day + ({ wappen: '와펜수주', podo: '포도키링수주', pb: 'PB입점작가수주' }[parts.n] || '다이노탱수주') + '.xls';
   var data;
   try { data = makeXls(rows); } catch (e) { fail('파일을 만들지 못했어요. 발주 페이지에서 다시 눌러 주세요.'); return; }
   function save() { download(name, data); }
@@ -235,7 +235,7 @@ function makeGridXls(grid, cols) {
       var dec = function (v) { try { return decodeURIComponent(v || ''); } catch (e) { return ''; } };
       var pd = function (x) { return (x < 10 ? '0' : '') + x; };
       var f = new URLSearchParams();
-      f.append('entry.646593349', { wappen: '와펜', podo: '포도키링' }[parts.n] || '다이노탱');
+      f.append('entry.646593349', { wappen: '와펜', podo: '포도키링', pb: 'PB·입점작가' }[parts.n] || '다이노탱');
       f.append('entry.837091858', dec(parts.s).slice(0, 40) || '(매장 안 고름)');
       f.append('entry.967774735', now.getFullYear() + '-' + pd(now.getMonth() + 1) + '-' + pd(now.getDate()) + ' ' + pd(now.getHours()) + ':' + pd(now.getMinutes()));
       f.append('entry.1355845970', dec(parts.lg).slice(0, 30000));
