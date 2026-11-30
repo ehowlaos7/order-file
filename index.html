@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://docs.google.com; base-uri 'none'; form-action 'none'">
 <title>발주 파일 받기</title>
 <style>
 :root{color-scheme:light dark;--bg:#f7f2e9;--card:#fffdf9;--ink:#2b2420;--soft:#6f6358;--line:#e4dacb;--btn:#74441f;--err:#b3261e}
@@ -194,7 +194,7 @@ function makeGridXls(grid, cols) {
     var body = codes.map(function (c, i) { return [c, ex[i][0], ex[i][1]]; });
     var heads = ['상품코드', '판매수량', '재고'], sample;
     try { sample = makeGridXls([heads].concat(body), [{ width: 18, text: true }, { width: 11 }, { width: 11 }]); } catch (e) { fail('파일을 만들지 못했어요. 발주 페이지에서 다시 눌러 주세요.'); return; }
-    var saveSample = function () { download('다이노탱_판매재고_샘플.xls', sample); };
+    var saveSample = function () { download(({ wappen: '와펜', podo: '포도키링' }[parts.n] || '다이노탱') + '_판매재고_샘플.xls', sample); };
     $('title').textContent = '샘플 파일을 받았어요';
     $('msg').textContent = '내려받기 폴더의 파일을 열어 첫 줄 제목은 그대로 두고, 아래 줄에 상품코드, 판매수량, 재고를 입력해 저장해 주세요. 그 파일을 발주 페이지의 ‘판매·재고 입력’에 올리면 돼요. 들어 있는 숫자는 예시예요. 파일이 안 보이면 아래 버튼을 눌러 주세요.';
     $('again').hidden = false; $('again').onclick = saveSample;
@@ -214,7 +214,7 @@ function makeGridXls(grid, cols) {
   var stamp = /^[0-9_]{1,20}$/.test(parts.f || '') ? parts.f : '';
   // 파일 이름: 20261120다이노탱수주.xls, 20261120와펜수주.xls (와펜 발주에서 열면 주소에 n=wappen이 있어요)
   var now = new Date(), day = (/^\d{8}/.exec(stamp) || [])[0] || (now.getFullYear() + ('0' + (now.getMonth() + 1)).slice(-2) + ('0' + now.getDate()).slice(-2));
-  var name = day + (parts.n === 'wappen' ? '와펜수주' : '다이노탱수주') + '.xls';
+  var name = day + ({ wappen: '와펜수주', podo: '포도키링수주' }[parts.n] || '다이노탱수주') + '.xls';
   var data;
   try { data = makeXls(rows); } catch (e) { fail('파일을 만들지 못했어요. 발주 페이지에서 다시 눌러 주세요.'); return; }
   function save() { download(name, data); }
@@ -224,6 +224,19 @@ function makeGridXls(grid, cols) {
   $('again').hidden = false; $('again').onclick = save;
   showTable(['상품코드', '수량'], rows.map(function (r) { return [r.code, r.qty]; }));
   save();
+  // 매장별 발주 기록: 발주 페이지가 주소에 lg(내용)와 s(매장)를 담아 보내면 사장님 구글 설문지(→시트)에 한 줄 남겨요.
+  if (parts.lg) {
+    try {
+      var dec = function (v) { try { return decodeURIComponent(v || ''); } catch (e) { return ''; } };
+      var pd = function (x) { return (x < 10 ? '0' : '') + x; };
+      var f = new URLSearchParams();
+      f.append('entry.646593349', { wappen: '와펜', podo: '포도키링' }[parts.n] || '다이노탱');
+      f.append('entry.837091858', dec(parts.s).slice(0, 40) || '(매장 안 고름)');
+      f.append('entry.967774735', now.getFullYear() + '-' + pd(now.getMonth() + 1) + '-' + pd(now.getDate()) + ' ' + pd(now.getHours()) + ':' + pd(now.getMinutes()));
+      f.append('entry.1355845970', dec(parts.lg).slice(0, 30000));
+      fetch('https://docs.google.com/forms/d/e/1FAIpQLSc3y90BoOIi8ewvcymPbHfGGLPclMFQxBxjtj378_P1YKjHSQ/formResponse', { method: 'POST', mode: 'no-cors', body: f }).catch(function () {});
+    } catch (e) {}
+  }
 })();
 </script>
 </body>
