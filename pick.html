@@ -57,6 +57,8 @@ function makeZip(files) {
   // 엑셀 사진을 흑백으로 바꿔요(흑백 출력용).
   function pkGray(g, S) { try { var d = g.getImageData(0, 0, S, S), a = d.data; for (var i = 0; i < a.length; i += 4) { var y = Math.round(a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114); a[i] = a[i + 1] = a[i + 2] = y; } g.putImageData(d, 0, 0); } catch (e) {} }
   var COLOR = false;
+  // 주소에 담겨 온 작은 사진(base64)을 그림 주소(blob:)로 바꿔요.
+  function b64url(b) { try { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return URL.createObjectURL(new Blob([u], { type: 'image/jpeg' })); } catch (e) { return ''; } }
   function pkPhoto(src) {
     return new Promise(function (res) {
       var im = new Image();
@@ -149,7 +151,7 @@ function makeZip(files) {
   read.then(function (t) {
     var d = JSON.parse(t); COLOR = d.c === 1; var secs = d.g || [['', (d.r || []).map(function (r) { return [r[0], r[1], r[2], r[4]]; })]], all = [];
     secs.forEach(function (s) { s[1].forEach(function (r) { all.push(r); }); });
-    return Promise.all(all.map(function (r) { return r[3] ? pkPhoto('img/' + r[1] + '.jpg') : Promise.resolve(null); })).then(function (ph) {
+    return Promise.all(all.map(function (r) { return r[5] ? pkPhoto(b64url(r[5])) : r[3] ? pkPhoto('img/' + r[1] + '.jpg') : Promise.resolve(null); })).then(function (ph) {
       var i = 0, n = 0, doc = { title: d.t || '수주 정리', info: d.i || '', qtyLabel: d.q || '수량', sections: secs.map(function (s) {
         return { label: s[0], rows: s[1].map(function (r) { var p = ph[i++]; if (p) n++; var lc = r[4] || ''; return { name: lc ? String(r[0]).replace(/\s*\[위치 [^\]]*\]$/, '') : r[0], code: r[1], qty: r[2], loc: lc, photo: p }; }) };
       }) };
