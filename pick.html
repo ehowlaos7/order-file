@@ -54,13 +54,15 @@ function makeZip(files) {
 }
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  // 엑셀 사진을 흑백으로 바꿔요(흑백 출력용).
+  function pkGray(g, S) { try { var d = g.getImageData(0, 0, S, S), a = d.data; for (var i = 0; i < a.length; i += 4) { var y = Math.round(a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114); a[i] = a[i + 1] = a[i + 2] = y; } g.putImageData(d, 0, 0); } catch (e) {} }
   function pkPhoto(src) {
     return new Promise(function (res) {
       var im = new Image();
       im.onload = function () {
         var S = 200, c = document.createElement('canvas'); c.width = c.height = S;
         var g = c.getContext('2d'), r = Math.min(S / im.width, S / im.height), w = im.width * r, h = im.height * r;
-        g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.drawImage(im, (S - w) / 2, (S - h) / 2, w, h);
+        g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.drawImage(im, (S - w) / 2, (S - h) / 2, w, h); pkGray(g, S);
         c.toBlob(function (b) { if (!b) return res(null); b.arrayBuffer().then(function (a) { res(new Uint8Array(a)); }, function () { res(null); }); }, 'image/jpeg', 0.85);
       };
       im.onerror = function () { res(null); };
@@ -74,39 +76,43 @@ function makeZip(files) {
     var X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
     var M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006/relationships';
     var XDR = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing', A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
-    var L = 'ABCDE', out = [], pics = [], merges = [], n = 0, k = 0;
+    var L = 'ABCDEF', out = [], pics = [], merges = [], n = 0, k = 0;
     var str = function (c, s, v) { return '<c r="' + c + '" s="' + s + '" t="inlineStr"><is><t xml:space="preserve">' + e(v) + '</t></is></c>'; };
     var cell = function (c, s, v) { return v === '' || v == null ? '<c r="' + c + '" s="' + s + '"/>' : typeof v === 'number' ? '<c r="' + c + '" s="' + s + '"><v>' + v + '</v></c>' : str(c, s, v); };
-    var wide = function (s, v, ht, fill) { n++; merges.push('A' + n + ':E' + n); out.push('<row r="' + n + '" ht="' + ht + '" customHeight="1">' + str('A' + n, s, v) + 'BCDE'.split('').map(function (c) { return '<c r="' + c + n + '" s="' + fill + '"/>'; }).join('') + '</row>'); };
+    var wide = function (s, v, ht, fill) { n++; merges.push('A' + n + ':F' + n); out.push('<row r="' + n + '" ht="' + ht + '" customHeight="1">' + str('A' + n, s, v) + 'BCDEF'.split('').map(function (c) { return '<c r="' + c + n + '" s="' + fill + '"/>'; }).join('') + '</row>'); };
     wide(8, doc.title || '수주 정리', 30, 0);
     wide(9, doc.info || '', 20, 0);
-    n++; out.push('<row r="' + n + '" ht="22" customHeight="1">' + ['상품코드', '사진', '상품명', doc.qtyLabel || '수량', '확인'].map(function (h, j) { return str(L[j] + n, 1, h); }).join('') + '</row>');
+    n++; out.push('<row r="' + n + '" ht="22" customHeight="1">' + ['상품코드', '사진', '상품명', '보관위치', doc.qtyLabel || '수량', '확인'].map(function (h, j) { return str(L[j] + n, 1, h); }).join('') + '</row>');
     var head = n;
     doc.sections.forEach(function (sec) {
       if (sec.label) wide(6, sec.label, 22, 7);
       sec.rows.forEach(function (x) {
         n++; k++;
-        out.push('<row r="' + n + '" ht="20" customHeight="1">' + str('A' + n, 4, x.code) + cell('B' + n, 3, '') + cell('C' + n, 2, x.name) + cell('D' + n, 5, x.qty) + str('E' + n, 3, '☐') + '</row>');
-        if (x.photo) pics.push({ row: n - 1, data: x.photo });
+        // 위치가 여러 개면 한 줄에 하나씩 적고, 줄 수만큼 칸 높이를 키워요(잘려서 안 보이는 일 없게)
+        var lp = String(x.loc || '').split(/\s*[,，\/]\s*|\n/).filter(function (t) { return t; });
+        var ht = Math.max(20, lp.length * 16 + 4);
+        out.push('<row r="' + n + '" ht="' + ht + '" customHeight="1">' + str('A' + n, 4, x.code) + cell('B' + n, 3, '') + cell('C' + n, 2, x.name) + cell('D' + n, 10, lp.join('\n')) + cell('E' + n, 5, x.qty) + str('F' + n, 3, '☐') + '</row>');
+        // 칸이 높아져도 사진이 세로 가운데에 오게(사진 높이 16pt, 1pt = 12700)
+        if (x.photo) pics.push({ row: n - 1, data: x.photo, off: Math.round(Math.max(2, (ht - 16) / 2) * 12700) });
       });
     });
     var files = [], anchors = pics.map(function (p, i) {
       files.push({ name: 'xl/media/image' + (i + 1) + '.jpeg', data: p.data });
-      return '<xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>44450</xdr:colOff><xdr:row>' + p.row + '</xdr:row><xdr:rowOff>25400</xdr:rowOff></xdr:from><xdr:ext cx="203200" cy="203200"/>' +
+      return '<xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>44450</xdr:colOff><xdr:row>' + p.row + '</xdr:row><xdr:rowOff>' + p.off + '</xdr:rowOff></xdr:from><xdr:ext cx="203200" cy="203200"/>' +
         '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + (i + 2) + '" name="사진 ' + (i + 1) + '"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId' + (i + 1) + '"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
         '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="203200" cy="203200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>';
     });
-    var cols = [17, 3.9, 57.5, 10, 7.5].map(function (w, j) { return '<col min="' + (j + 1) + '" max="' + (j + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('');
-    var sheet = X + '<worksheet xmlns="' + M + '" xmlns:r="' + R + '"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:E' + n + '"/>' +
+    var cols = [17, 3.9, 50, 14, 10, 7.5].map(function (w, j) { return '<col min="' + (j + 1) + '" max="' + (j + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('');
+    var sheet = X + '<worksheet xmlns="' + M + '" xmlns:r="' + R + '"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:F' + n + '"/>' +
       '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + head + '" topLeftCell="A' + (head + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="16.5"/><cols>' + cols + '</cols>' +
       '<sheetData>' + out.join('') + '</sheetData><mergeCells count="' + merges.length + '">' + merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' +
       '<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>' + (pics.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>';
-    var bd = '<border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border>';
-    var styles = X + '<styleSheet xmlns="' + M + '"><fonts count="5"><font><sz val="11"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="13"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="18"/><name val="맑은 고딕"/><family val="3"/></font><font><sz val="11"/><color rgb="FF555555"/><name val="맑은 고딕"/><family val="3"/></font></fonts>' +
-      '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE4D6"/><bgColor indexed="64"/></patternFill></fill></fills>' +
-      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' + bd + '</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10">' +
+    var bd = '<border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>';
+    var styles = X + '<styleSheet xmlns="' + M + '"><fonts count="6"><font><sz val="11"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="13"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="18"/><name val="맑은 고딕"/><family val="3"/></font><font><sz val="11"/><color rgb="FF000000"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/><family val="3"/></font></fonts>' +
+      '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF000000"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' + bd + '</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="11">' +
       '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-      '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+      '<xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
       '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
       '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
       '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>' +
@@ -114,7 +120,7 @@ function makeZip(files) {
       '<xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>' +
       '<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/>' +
       '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
-      '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+      '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="49" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
     files.unshift(
       { name: '[Content_Types].xml', data: X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + (pics.length ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : '') + '</Types>' },
       { name: '_rels/.rels', data: X + '<Relationships xmlns="' + P + '"><Relationship Id="rId1" Type="' + R + '/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
@@ -144,7 +150,7 @@ function makeZip(files) {
     secs.forEach(function (s) { s[1].forEach(function (r) { all.push(r); }); });
     return Promise.all(all.map(function (r) { return r[3] ? pkPhoto('img/' + r[1] + '.jpg') : Promise.resolve(null); })).then(function (ph) {
       var i = 0, n = 0, doc = { title: d.t || '수주 정리', info: d.i || '', qtyLabel: d.q || '수량', sections: secs.map(function (s) {
-        return { label: s[0], rows: s[1].map(function (r) { var p = ph[i++]; if (p) n++; return { name: r[0], code: r[1], qty: r[2], photo: p }; }) };
+        return { label: s[0], rows: s[1].map(function (r) { var p = ph[i++]; if (p) n++; var lc = r[4] || ''; return { name: lc ? String(r[0]).replace(/\s*\[위치 [^\]]*\]$/, '') : r[0], code: r[1], qty: r[2], loc: lc, photo: p }; }) };
       }) };
       name = String(d.f || '수주정리.xlsx').replace(/[\\/:*?"<>|]/g, '_');
       file = new Blob([pkXlsx(doc)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
