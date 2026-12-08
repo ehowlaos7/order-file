@@ -56,13 +56,14 @@ function makeZip(files) {
   var $ = function (id) { return document.getElementById(id); };
   // 엑셀 사진을 흑백으로 바꿔요(흑백 출력용).
   function pkGray(g, S) { try { var d = g.getImageData(0, 0, S, S), a = d.data; for (var i = 0; i < a.length; i += 4) { var y = Math.round(a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114); a[i] = a[i + 1] = a[i + 2] = y; } g.putImageData(d, 0, 0); } catch (e) {} }
+  var COLOR = false;
   function pkPhoto(src) {
     return new Promise(function (res) {
       var im = new Image();
       im.onload = function () {
         var S = 200, c = document.createElement('canvas'); c.width = c.height = S;
         var g = c.getContext('2d'), r = Math.min(S / im.width, S / im.height), w = im.width * r, h = im.height * r;
-        g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.drawImage(im, (S - w) / 2, (S - h) / 2, w, h); pkGray(g, S);
+        g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.drawImage(im, (S - w) / 2, (S - h) / 2, w, h); if (!COLOR) pkGray(g, S);
         c.toBlob(function (b) { if (!b) return res(null); b.arrayBuffer().then(function (a) { res(new Uint8Array(a)); }, function () { res(null); }); }, 'image/jpeg', 0.85);
       };
       im.onerror = function () { res(null); };
@@ -82,7 +83,7 @@ function makeZip(files) {
     var wide = function (s, v, ht, fill) { n++; merges.push('A' + n + ':F' + n); out.push('<row r="' + n + '" ht="' + ht + '" customHeight="1">' + str('A' + n, s, v) + 'BCDEF'.split('').map(function (c) { return '<c r="' + c + n + '" s="' + fill + '"/>'; }).join('') + '</row>'); };
     wide(8, doc.title || '수주 정리', 30, 0);
     wide(9, doc.info || '', 20, 0);
-    n++; out.push('<row r="' + n + '" ht="22" customHeight="1">' + ['상품코드', '사진', '상품명', '보관위치', doc.qtyLabel || '수량', '확인'].map(function (h, j) { return str(L[j] + n, 1, h); }).join('') + '</row>');
+    n++; out.push('<row r="' + n + '" ht="22" customHeight="1">' + ['상품코드', '이미지', '상품명', '보관위치', doc.qtyLabel || '수량', '확인'].map(function (h, j) { return str(L[j] + n, 1, h); }).join('') + '</row>');
     var head = n;
     doc.sections.forEach(function (sec) {
       if (sec.label) wide(6, sec.label, 22, 7);
@@ -98,11 +99,11 @@ function makeZip(files) {
     });
     var files = [], anchors = pics.map(function (p, i) {
       files.push({ name: 'xl/media/image' + (i + 1) + '.jpeg', data: p.data });
-      return '<xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>44450</xdr:colOff><xdr:row>' + p.row + '</xdr:row><xdr:rowOff>' + p.off + '</xdr:rowOff></xdr:from><xdr:ext cx="203200" cy="203200"/>' +
+      return '<xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>136500</xdr:colOff><xdr:row>' + p.row + '</xdr:row><xdr:rowOff>' + p.off + '</xdr:rowOff></xdr:from><xdr:ext cx="203200" cy="203200"/>' +
         '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + (i + 2) + '" name="사진 ' + (i + 1) + '"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId' + (i + 1) + '"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
         '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="203200" cy="203200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>';
     });
-    var cols = [17, 3.9, 50, 14, 10, 7.5].map(function (w, j) { return '<col min="' + (j + 1) + '" max="' + (j + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('');
+    var cols = [17, 6.5, 47.5, 14, 10, 7.5].map(function (w, j) { return '<col min="' + (j + 1) + '" max="' + (j + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('');
     var sheet = X + '<worksheet xmlns="' + M + '" xmlns:r="' + R + '"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:F' + n + '"/>' +
       '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + head + '" topLeftCell="A' + (head + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="16.5"/><cols>' + cols + '</cols>' +
       '<sheetData>' + out.join('') + '</sheetData><mergeCells count="' + merges.length + '">' + merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' +
@@ -113,7 +114,7 @@ function makeZip(files) {
       '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' + bd + '</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="11">' +
       '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
       '<xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
-      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1" indent="1"/></xf>' +
       '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
       '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>' +
       '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
@@ -146,7 +147,7 @@ function makeZip(files) {
   var read = k === 'z=' ? new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : Promise.resolve(new TextDecoder().decode(bin));
   var file = null, name = '';
   read.then(function (t) {
-    var d = JSON.parse(t), secs = d.g || [['', (d.r || []).map(function (r) { return [r[0], r[1], r[2], r[4]]; })]], all = [];
+    var d = JSON.parse(t); COLOR = d.c === 1; var secs = d.g || [['', (d.r || []).map(function (r) { return [r[0], r[1], r[2], r[4]]; })]], all = [];
     secs.forEach(function (s) { s[1].forEach(function (r) { all.push(r); }); });
     return Promise.all(all.map(function (r) { return r[3] ? pkPhoto('img/' + r[1] + '.jpg') : Promise.resolve(null); })).then(function (ph) {
       var i = 0, n = 0, doc = { title: d.t || '수주 정리', info: d.i || '', qtyLabel: d.q || '수량', sections: secs.map(function (s) {
