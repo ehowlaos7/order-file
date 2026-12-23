@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://docs.google.com; base-uri 'none'; form-action 'none'">
+<title>상품코드 등록 요청 보내기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 상품코드 등록 요청 사이트가 주소(#)에 담아 보낸 요청을 구글 설문지(→시트)로 전달하는 중계 페이지 */
+:root{color-scheme:light;--ink:#1b1b1b;--soft:#6d6d6d;--line:#e8e8e8;--err:#c62828;--ok:#0a6b2e}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font-family:"Montserrat","Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px;line-height:1.55;padding:40px 20px 56px}
+main{max-width:640px;margin:0 auto}
+main::before{content:"object";display:block;font-size:34px;font-weight:700;letter-spacing:-.045em;line-height:1;padding-bottom:18px;border-bottom:2px solid var(--ink);margin-bottom:26px}
+h1{font-size:22px;margin:0 0 6px}
+p{margin:6px 0;color:var(--soft)}
+.big{font-size:20px;font-weight:700;color:var(--ink)}
+.ok{color:var(--ok)}.err{color:var(--err);font-weight:700}
+table{width:100%;border-collapse:collapse;margin-top:18px;font-size:14px}
+th{font-size:12.5px;font-weight:600;color:var(--soft);text-align:left;padding:8px 4px;border-bottom:1px solid var(--ink)}
+td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td.r{text-align:right;white-space:nowrap}
+code{font-family:Consolas,monospace}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">요청을 보내는 중이에요…</h1>
+  <p id="sub">이 창을 닫지 말고 잠시만 기다려 주세요.</p>
+  <div id="list"></div>
+</main>
+<script>
+(function () {
+  var FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSc3y90BoOIi8ewvcymPbHfGGLPclMFQxBxjtj378_P1YKjHSQ/formResponse';
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pd(n) { return (n < 10 ? '0' : '') + n; }
+  function fail(msg) { $('title').textContent = '보내지 못했어요'; $('sub').innerHTML = '<span class="err">' + esc(msg) + '</span><br>요청 사이트로 돌아가서 다시 눌러 주세요.'; }
+
+  var raw = location.hash.slice(1), body, text;
+  if (!raw) return fail('보낼 요청이 없어요.');
+  try {
+    var b = atob(raw.replace(/-/g, '+').replace(/_/g, '/'));
+    var u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    text = new TextDecoder().decode(u); body = JSON.parse(text);
+  } catch (e) { return fail('요청 내용을 읽지 못했어요.'); }
+  if (!body || !body.id || !body.items || !body.items.length) return fail('요청에 상품이 없어요.');
+
+  var key = 'req-sent-' + body.id;
+  var already = false; try { already = !!localStorage.getItem(key); } catch (e) {}
+
+  $('list').innerHTML = '<table><tr><th>#</th><th>매입처</th><th>상품명</th><th>코드·바코드</th><th class="r">판매가</th></tr>' +
+    body.items.map(function (it, i) {
+      return '<tr><td>' + (i + 1) + '</td><td>' + esc(it.v) + '</td><td>' + esc(it.n) + '</td><td><code>' + esc(it.c || it.b || '') + '</code></td><td class="r">' + Number(it.p || 0).toLocaleString('ko-KR') + '</td></tr>';
+    }).join('') + '</table>';
+
+  function done() {
+    try { localStorage.setItem(key, '1'); } catch (e) {}
+    $('title').innerHTML = '<span class="ok">요청을 보냈어요</span>';
+    $('sub').innerHTML = '<span class="big">요청번호 <code>' + esc(body.id) + '</code></span><br>' + esc(body.store) + ' · ' + esc(body.who) + ' · ' + esc(body.kind) + ' ' + body.items.length + '개<br>확인되면 요청 사이트의 <b>요청 현황</b>에 상태가 표시돼요. 이 창은 닫아도 돼요.';
+  }
+  if (already) { done(); $('sub').innerHTML += '<br>(이미 보낸 요청이라 다시 보내지 않았어요.)'; return; }
+
+  // 설문지 칸 하나에 너무 길면 여러 조각으로 나눠 보낸다
+  var parts = [], size = 28000;
+  for (var s = 0; s < text.length; s += size) parts.push(text.slice(s, s + size));
+  var now = new Date(), stamp = now.getFullYear() + '-' + pd(now.getMonth() + 1) + '-' + pd(now.getDate()) + ' ' + pd(now.getHours()) + ':' + pd(now.getMinutes());
+  var chain = Promise.resolve();
+  parts.forEach(function (p, i) {
+    chain = chain.then(function () {
+      var f = new URLSearchParams();
+      f.append('entry.646593349', '상품등록요청');
+      f.append('entry.837091858', String(body.store || '').slice(0, 40));
+      f.append('entry.967774735', stamp);
+      f.append('entry.1355845970', (parts.length > 1 ? '[' + body.id + ' ' + (i + 1) + '/' + parts.length + ']' : '') + p);
+      return fetch(FORM, { method: 'POST', mode: 'no-cors', body: f });
+    });
+  });
+  chain.then(done).catch(function () { fail('인터넷 연결을 확인해 주세요.'); });
+})();
+</script>
+</body>
+</html>
