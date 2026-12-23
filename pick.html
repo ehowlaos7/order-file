@@ -59,19 +59,26 @@ function makeZip(files) {
   var COLOR = false;
   // 주소에 담겨 온 작은 사진(base64)을 그림 주소(blob:)로 바꿔요.
   function b64url(b) { try { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return URL.createObjectURL(new Blob([u], { type: 'image/jpeg' })); } catch (e) { return ''; } }
-  function pkPhoto(src) {
+  // 사진 묶음 표시(예: "w12|5")를 이 페이지의 sp/ 폴더 묶음과 칸 번호로 바꿔요. w=와펜, p=포도키링, b=PB, c=체크인·다이노탱 양말.
+  var SP = { w: ['sp/t2/', 8], p: ['sp/pt/', 8], b: ['sp/bz/', 16], c: ['sp/cz/', 16] };
+  function spOf(v) { var m = /^([wpbc])(\d+)\|(\d+)$/.exec(v || ''), s = m && SP[m[1]]; return s ? { src: s[0] + ('0' + m[2]).slice(-2) + '.webp', g: s[1], col: m[3] % s[1], row: Math.floor(m[3] / s[1]) } : null; }
+  function pkPhoto(src, sp) {
     return new Promise(function (res) {
       var im = new Image();
       im.onload = function () {
         var S = 200, c = document.createElement('canvas'); c.width = c.height = S;
-        var g = c.getContext('2d'), r = Math.min(S / im.width, S / im.height), w = im.width * r, h = im.height * r;
-        g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.drawImage(im, (S - w) / 2, (S - h) / 2, w, h); if (!COLOR) pkGray(g, S);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.imageSmoothingQuality = 'high';
+        if (sp) { var w0 = im.naturalWidth / sp.g; g.drawImage(im, sp.col * w0, sp.row * w0, w0, w0, 0, 0, S, S); }
+        else { var r = Math.min(S / im.width, S / im.height), w = im.width * r, h = im.height * r; g.drawImage(im, (S - w) / 2, (S - h) / 2, w, h); }
+        if (!COLOR) pkGray(g, S);
         c.toBlob(function (b) { if (!b) return res(null); b.arrayBuffer().then(function (a) { res(new Uint8Array(a)); }, function () { res(null); }); }, 'image/jpeg', 0.85);
       };
       im.onerror = function () { res(null); };
-      im.src = src;
+      im.src = sp ? sp.src : src;
     });
   }
+  // 같은 묶음 그림을 여러 번 받지 않게 기억해 둬요(브라우저가 알아서 재사용).
+  function rowPhoto(r) { var sp = spOf(r[5]); if (sp) return pkPhoto(null, sp); if (r[5]) return pkPhoto(b64url(r[5])); if (r[3]) return pkPhoto('img/' + r[1] + '.jpg'); return Promise.resolve(null); }
   function pkXlsx(doc) {
     // doc: {title, info, qtyLabel, sections:[{label, rows:[{name, code, qty, photo(Uint8Array|null)}]}]}
     // 1줄 매장명(가운데 제목), 2줄 수주일자·전표번호, 3줄 칸 제목. 칸: 상품코드 | 사진 | 상품명 | 수량 | 확인
@@ -151,7 +158,7 @@ function makeZip(files) {
   read.then(function (t) {
     var d = JSON.parse(t); COLOR = d.c === 1; var secs = d.g || [['', (d.r || []).map(function (r) { return [r[0], r[1], r[2], r[4]]; })]], all = [];
     secs.forEach(function (s) { s[1].forEach(function (r) { all.push(r); }); });
-    return Promise.all(all.map(function (r) { return r[5] ? pkPhoto(b64url(r[5])) : r[3] ? pkPhoto('img/' + r[1] + '.jpg') : Promise.resolve(null); })).then(function (ph) {
+    return Promise.all(all.map(rowPhoto)).then(function (ph) {
       var i = 0, n = 0, doc = { title: d.t || '수주 정리', info: d.i || '', qtyLabel: d.q || '수량', sections: secs.map(function (s) {
         return { label: s[0], rows: s[1].map(function (r) { var p = ph[i++]; if (p) n++; var lc = r[4] || ''; return { name: lc ? String(r[0]).replace(/\s*\[위치 [^\]]*\]$/, '') : r[0], code: r[1], qty: r[2], loc: lc, photo: p }; }) };
       }) };
