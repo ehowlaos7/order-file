@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://docs.google.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://docs.google.com https://ntfy.sh; base-uri 'none'; form-action 'none'">
 <title>상품코드 등록 요청 보내기</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
@@ -60,7 +60,7 @@ code{font-family:Consolas,monospace}
   function done() {
     try { localStorage.setItem(key, '1'); } catch (e) {}
     $('title').innerHTML = '<span class="ok">요청을 보냈어요</span>';
-    $('sub').innerHTML = '<span class="big">요청번호 <code>' + esc(body.id) + '</code></span><br>' + esc(body.store) + ' · ' + esc(body.who) + ' · ' + esc(body.kind) + ' ' + body.items.length + '개<br>매시간 정각(오전 10시~밤 9시)에 확인해요. 결과는 <a href="req-status.html"><b>요청 현황</b></a>에서 볼 수 있어요.';
+    $('sub').innerHTML = '<span class="big">요청번호 <code>' + esc(body.id) + '</code></span><br>' + esc(body.store) + ' · ' + esc(body.who) + ' · ' + esc(body.kind) + ' ' + body.items.length + '개<br>바로 확인해서 등록해요. 몇 분 뒤 <a href="req-status.html"><b>요청 현황</b></a>에서 결과를 볼 수 있어요.';
   }
   if (already) { done(); $('sub').innerHTML += '<br>(이미 보낸 요청이라 다시 보내지 않았어요.)'; return; }
 
@@ -79,7 +79,9 @@ code{font-family:Consolas,monospace}
       return fetch(FORM, { method: 'POST', mode: 'no-cors', body: f });
     });
   });
-  chain.then(done).catch(function () { fail('인터넷 연결을 확인해 주세요.'); });
+  // 사무실 컴퓨터에 벨을 울린다 (상품 정보는 보내지 않고 '새 요청'만)
+  function bell() { return fetch('https://ntfy.sh/objreq-mwblsby2i15zsvxmuyxf7nbo', { method: 'POST', body: '새 요청' }).catch(function () {}); }
+  chain.then(bell).then(done).catch(function () { fail('인터넷 연결을 확인해 주세요.'); });
 })();
 </script>
 </body>
