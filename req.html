@@ -60,7 +60,7 @@ code{font-family:Consolas,monospace}
   function done() {
     try { localStorage.setItem(key, '1'); } catch (e) {}
     $('title').innerHTML = '<span class="ok">요청을 보냈어요</span>';
-    $('sub').innerHTML = '<span class="big">요청번호 <code>' + esc(body.id) + '</code></span><br>' + esc(body.store) + ' · ' + esc(body.who) + ' · ' + esc(body.kind) + ' ' + body.items.length + '개<br>확인되면 요청 사이트의 <b>요청 현황</b>에 상태가 표시돼요. 이 창은 닫아도 돼요.';
+    $('sub').innerHTML = '<span class="big">요청번호 <code>' + esc(body.id) + '</code></span><br>' + esc(body.store) + ' · ' + esc(body.who) + ' · ' + esc(body.kind) + ' ' + body.items.length + '개<br>매시간 정각(오전 10시~밤 9시)에 확인해요. 결과는 <a href="req-status.html"><b>요청 현황</b></a>에서 볼 수 있어요.';
   }
   if (already) { done(); $('sub').innerHTML += '<br>(이미 보낸 요청이라 다시 보내지 않았어요.)'; return; }
 
